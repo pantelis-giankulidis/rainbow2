@@ -86,6 +86,10 @@ services:
     environment: &app-environment
       KAFKA_BOOTSTRAP_SERVERS: "kafka-1:29092,kafka-2:29092,kafka-3:29092"
       KAFKA_TOPIC: "demo-messages"
+      KAFKA_LINGER_MS: "${KAFKA_LINGER_MS:-0}"
+      KAFKA_BATCH_SIZE: "${KAFKA_BATCH_SIZE:-16384}"
+      KAFKA_COMPRESSION_TYPE: "${KAFKA_COMPRESSION_TYPE:-}"
+      KAFKA_ACKS: "${KAFKA_ACKS:-all}"
     depends_on:
       kafka-1:
         condition: service_healthy

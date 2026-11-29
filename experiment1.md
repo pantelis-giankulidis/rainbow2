@@ -1,18 +1,32 @@
-# Experiment 1: Kafka keys and partition assignment
+# Experiment 1: Kafka producer settings, throughput, and key partitioning
 
 ## Goal
 
-Send JSON events to Kafka with a record key, then check that repeated copies of a key are stored in the same partition.
+Measure how Kafka producer settings affect delivered events per second, while checking that repeated keys stay on the same partition.
 
 ## Producer changes
 
-`app.py`'s `POST /triggerMessages` endpoint generates events with a sequential `event_id`, an `event_type`, an `entity_id`, and a `sequence` number. It cycles through `customer-0` to `customer-(key_count - 1)`, so each key is reused across multiple events. The JSON event is the Kafka record value; the matching `customer-N` string is separately UTF-8 encoded and sent as the Kafka record key.
+`app.py`'s `POST /triggerMessages` endpoint generates events with a sequential `event_id`, an `event_type`, an `entity_id`, and a `sequence` number. It cycles through `customer-0` to `customer-(key_count - 1)`, so each key is reused across multiple events. The JSON event is the Kafka record value; the matching `customer-N` string is separately UTF-8 encoded and sent as the Kafka record key. Records are queued before delivery futures are awaited, allowing the producer to batch them.
 
-The producer awaits `send_and_wait` for each record. Kafka's returned record metadata includes the assigned partition. The endpoint collects partitions by key and returns them as `key_partitions`; `same_key_same_partition` is true only when each key in this request was acknowledged in one unique partition.
+Producer settings are read from `KAFKA_LINGER_MS`, `KAFKA_BATCH_SIZE` (aiokafka's `max_batch_size`), `KAFKA_COMPRESSION_TYPE`, and `KAFKA_ACKS`. Defaults are 0 ms, 16,384 bytes, no compression, and `all`. The endpoint reports these settings, elapsed send-and-delivery time, and `events_per_second`, along with the acknowledged partition mapping.
 
 The endpoint defaults to 10,000 events and 10 keys. For the check below, it was called with 20 events and 4 keys, yielding five records per key.
 
-## Procedure
+## Throughput configuration and results
+
+The three-broker Compose cluster and `demo-messages` topic were used. Each run sent 10,000 events with 10 repeating keys to the same app instance. The baseline was followed by runs changing one setting at a time; unspecified settings stayed at their defaults. Results below are a single run per configuration, so they show observed throughput rather than a stable capacity estimate.
+
+| Setting varied | Value | Other settings | Elapsed (s) | Events/s | Change vs. baseline |
+|---|---:|---|---:|---:|---:|
+| Baseline | defaults | 0 ms, 16 KiB, none, all | 0.182922 | 54,668 | — |
+| `linger.ms` | 5 ms | 16 KiB, none, all | 0.218573 | 45,751 | −16.3% |
+| `batch.size` | 65,536 bytes | 0 ms, none, all | 0.122924 | 81,351 | +48.8% |
+| `compression.type` | gzip | 0 ms, 16 KiB, all | 0.150023 | 66,657 | +22.0% |
+| `acks` | 1 | 0 ms, 16 KiB, none | 0.102573 | 97,492 | +78.3% |
+
+The fastest observed run used `acks=1`; it reduces the acknowledgement requirement compared with `acks=all`, so this result is a throughput/safety tradeoff. The single sample per setting and small 10,000-event workload make these directional observations only. Repeat runs with larger event counts and alternating configuration order to estimate variance and reduce warm-up/order effects.
+
+## Partitioning procedure
 
 The existing `demo-messages` topic initially had one partition. Since every record would then necessarily land in partition 0, it was expanded to six partitions for this experiment:
 
