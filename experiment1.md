@@ -118,6 +118,63 @@ The publish request succeeded, and the logs showed records from all six partitio
 
 Kafka assigned all partitions to the sole group member, then revoked and redistributed them when the second member joined. With six partitions and two active consumers, the group settled into an even three-partition assignment per member. The assignment callback and consumed-record logs confirmed the rebalance and continued consumption.
 
+## Consumer restart and offset reset behavior
+
+### Implementation and offset logic
+
+`consumer.py` now reads `KAFKA_AUTO_OFFSET_RESET` (default `latest`) and accepts an optional `KAFKA_MAX_MESSAGES` limit for finite checks. It logs each value with its partition and offset. The long-running Compose consumers use group ID `experiment1-consumers` and automatic offset commits.
+
+Kafka stores committed offsets per consumer group and partition. Restarting with the same group ID resumes from those committed positions; records processed after the last commit can be replayed. `auto.offset.reset` applies only when the group has no valid committed offset for a partition: `earliest` starts at the oldest retained record, while `latest` starts at the current end and waits for new records. Changing this setting does not override a valid committed offset.
+
+### Restart and resume results
+
+With both members in `experiment1-consumers`, `consumer-1` was stopped. After the rebalance, `consumer-2` owned all six partitions and consumed a batch of six records. `consumer-1` was then restarted with the same group ID; the group rebalanced back to three partitions per member. A second six-record batch was consumed from the following offsets, with no replay of the already committed first batch. For example, partition 0 advanced from offset 15,004 in the first batch to 15,005 in the next; partition 1 advanced from offsets 20,013–20,014 to 20,015–20,016. This confirmed that the group resumed from its committed positions after a member restart.
+
+### `earliest` and `latest` comparison
+
+A fresh one-partition topic, `experiment1-offsets-check`, was seeded with three records (`old-1` through `old-3`). A one-shot consumer using a new group ID and `earliest` read offsets 0, 1, and 2. A different fresh group using `latest` joined after those records were present; after publishing `new-1` and `new-2`, it read only offsets 3 and 4. Both checks used `KAFKA_MAX_MESSAGES` so the consumer exited after the expected number of records.
+
+Recreate the topic and seed records with:
+
+```sh
+docker compose exec -T kafka-1 /opt/kafka/bin/kafka-topics.sh \
+  --bootstrap-server kafka-1:29092 --create --if-not-exists \
+  --topic experiment1-offsets-check --partitions 1 --replication-factor 3
+printf 'old-1\nold-2\nold-3\n' | docker compose exec -T kafka-1 \
+  /opt/kafka/bin/kafka-console-producer.sh \
+  --bootstrap-server kafka-1:29092 --topic experiment1-offsets-check
+```
+
+Run the `earliest` check:
+
+```sh
+docker compose run --rm --no-deps \
+  -e KAFKA_TOPIC=experiment1-offsets-check \
+  -e KAFKA_GROUP_ID=experiment1-earliest-check \
+  -e KAFKA_AUTO_OFFSET_RESET=earliest -e KAFKA_MAX_MESSAGES=3 consumer-1
+```
+
+For the `latest` check, start this command in one terminal:
+
+```sh
+docker compose run --rm --no-deps \
+  -e KAFKA_TOPIC=experiment1-offsets-check \
+  -e KAFKA_GROUP_ID=experiment1-latest-check \
+  -e KAFKA_AUTO_OFFSET_RESET=latest -e KAFKA_MAX_MESSAGES=2 consumer-1
+```
+
+After it logs `READY`, publish two records from another terminal:
+
+```sh
+printf 'new-1\nnew-2\n' | docker compose exec -T kafka-1 \
+  /opt/kafka/bin/kafka-console-producer.sh \
+  --bootstrap-server kafka-1:29092 --topic experiment1-offsets-check
+```
+
+### Conclusion
+
+Offsets belong to the group, not an individual consumer process. A restarted member in the same group continues from committed offsets, with possible replay only for work not yet committed. `earliest` and `latest` choose the starting point only for a group without a valid offset, so the comparison used separate, fresh group IDs to make that behavior visible.
+
 ## Conclusion
 
 Within a topic with a fixed partition count and partitioning configuration, Kafka consistently assigned each repeated key to the same partition. This preserves ordering for records with that key within the partition. Increasing a topic's partition count can change key-to-partition assignments, so the consistency check assumes the topic's partition count remains fixed during the experiment.

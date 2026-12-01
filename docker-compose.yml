@@ -144,6 +144,8 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: "kafka-1:29092,kafka-2:29092,kafka-3:29092"
       KAFKA_TOPIC: "demo-messages"
       KAFKA_GROUP_ID: "experiment1-consumers"
+      KAFKA_AUTO_OFFSET_RESET: "latest"
+      KAFKA_MAX_MESSAGES: "0"
       CONSUMER_INSTANCE: "consumer-1"
     depends_on:
       kafka-1:
