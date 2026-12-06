@@ -13,6 +13,8 @@ The message app publishes to `Dataset` by default. Both Compose consumer instanc
 
 The TDS FastAPI publisher exposes `/health`, `/triggerFileArrived`, `/triggerFileRejected`, `/triggerFeedError`, and `/triggerFeedSuccess`. It publishes the matching feed event envelope to the `feed` topic by default; set `TDS_KAFKA_TOPIC=flow` in the Compose environment to route those events to `flow` instead.
 
+The MEE FastAPI publisher exposes `/health` and `/triggerDatasetMessage`. It publishes randomized `data_available` event envelopes to `Dataset`.
+
 **Feed messages**
 Feed event messages are used to show when the data files were received and read by an application.
 The information can be used in conjunction with OLA information to capture the history of the lineage.
