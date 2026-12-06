@@ -15,6 +15,8 @@ The TDS FastAPI publisher exposes `/health`, `/triggerFileArrived`, `/triggerFil
 
 The MEE FastAPI publisher exposes `/health` and `/triggerDatasetMessage`. It publishes randomized `data_available` event envelopes to `Dataset`.
 
+The AXIOS FastAPI publisher exposes `/health`, `/triggerProcessQueued`, `/triggerProcessCancelled`, `/triggerProcessFailed`, and `/triggerProcessComplete`. It publishes the matching process event envelope to `process`.
+
 **Feed messages**
 Feed event messages are used to show when the data files were received and read by an application.
 The information can be used in conjunction with OLA information to capture the history of the lineage.
@@ -119,10 +121,12 @@ The information can be used in conjunction with OLA information to capture the h
         "event_id": ...,
         "app_name": ...,
         "message_timestamp": ...,
-        "process_trigger": ('OTHER_PROCESS | 'CRON' | 'ROLLOVER')
+        "process_name": ...,
+        "process_trigger": ...
     }
 }
 ```
+`process_trigger` is one of `OTHER_PROCESS`, `CRON`, or `ROLLOVER`.
 
 3. Process Fail
 ```
