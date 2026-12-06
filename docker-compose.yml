@@ -85,7 +85,7 @@ services:
       - "8001:8000"
     environment: &app-environment
       KAFKA_BOOTSTRAP_SERVERS: "kafka-1:29092,kafka-2:29092,kafka-3:29092"
-      KAFKA_TOPIC: "demo-messages"
+      KAFKA_TOPIC: "Dataset"
       KAFKA_LINGER_MS: "${KAFKA_LINGER_MS:-0}"
       KAFKA_BATCH_SIZE: "${KAFKA_BATCH_SIZE:-16384}"
       KAFKA_COMPRESSION_TYPE: "${KAFKA_COMPRESSION_TYPE:-}"
@@ -137,12 +137,40 @@ services:
       kafka-3:
         condition: service_started
 
+  tds:
+    build: ./TDS
+    ports:
+      - "8005:8000"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: "kafka-1:29092,kafka-2:29092,kafka-3:29092"
+      KAFKA_TOPIC: "${TDS_KAFKA_TOPIC:-feed}"
+      KAFKA_LINGER_MS: "${KAFKA_LINGER_MS:-0}"
+      KAFKA_BATCH_SIZE: "${KAFKA_BATCH_SIZE:-16384}"
+      KAFKA_COMPRESSION_TYPE: "${KAFKA_COMPRESSION_TYPE:-}"
+      KAFKA_ACKS: "${KAFKA_ACKS:-all}"
+    depends_on:
+      kafka-1:
+        condition: service_healthy
+      kafka-2:
+        condition: service_started
+      kafka-3:
+        condition: service_started
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   consumer-1:
     build: .
     command: ["python", "consumer.py"]
     environment: &consumer-environment
       KAFKA_BOOTSTRAP_SERVERS: "kafka-1:29092,kafka-2:29092,kafka-3:29092"
-      KAFKA_TOPIC: "demo-messages"
+      KAFKA_TOPIC: "flow"
       KAFKA_GROUP_ID: "experiment1-consumers"
       KAFKA_AUTO_OFFSET_RESET: "latest"
       KAFKA_MAX_MESSAGES: "0"

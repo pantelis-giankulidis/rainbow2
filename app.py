@@ -8,7 +8,7 @@ from typing import Any
 from aiokafka import AIOKafkaProducer
 from fastapi import FastAPI, HTTPException, Query
 
-TOPIC = os.getenv("KAFKA_TOPIC", "demo-messages")
+TOPIC = os.getenv("KAFKA_TOPIC", "Dataset")
 BOOTSTRAP_SERVERS = os.getenv(
     "KAFKA_BOOTSTRAP_SERVERS", "kafka-1:29092,kafka-2:29092,kafka-3:29092"
 )

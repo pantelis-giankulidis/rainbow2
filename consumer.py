@@ -4,7 +4,7 @@ import os
 from aiokafka import AIOKafkaConsumer
 from aiokafka.abc import ConsumerRebalanceListener
 
-TOPIC = os.getenv("KAFKA_TOPIC", "demo-messages")
+TOPIC = os.getenv("KAFKA_TOPIC", "flow")
 GROUP_ID = os.getenv("KAFKA_GROUP_ID", "experiment1-consumers")
 INSTANCE = os.getenv("CONSUMER_INSTANCE", "consumer")
 AUTO_OFFSET_RESET = os.getenv("KAFKA_AUTO_OFFSET_RESET", "latest")

@@ -1,3 +1,18 @@
+## Kafka topics
+
+The Kafka cluster uses four application topics, each with six partitions and replication factor three:
+
+| Topic | Purpose |
+|---|---|
+| `Dataset` | Dataset availability events |
+| `process` | Process lifecycle events |
+| `feed` | Feed arrival and processing events |
+| `flow` | Consumer flow input |
+
+The message app publishes to `Dataset` by default. Both Compose consumer instances join the same consumer group and subscribe to `flow`.
+
+The TDS FastAPI publisher exposes `/health`, `/triggerFileArrived`, `/triggerFileRejected`, `/triggerFeedError`, and `/triggerFeedSuccess`. It publishes the matching feed event envelope to the `feed` topic by default; set `TDS_KAFKA_TOPIC=flow` in the Compose environment to route those events to `flow` instead.
+
 **Feed messages**
 Feed event messages are used to show when the data files were received and read by an application.
 The information can be used in conjunction with OLA information to capture the history of the lineage.
@@ -25,7 +40,7 @@ The information can be used in conjunction with OLA information to capture the h
     {
     "event_id": ...,
     "app_name": ...,
-    "message_timestamp': ...,
+    "message_timestamp": ...,
     "rejection_timestamp":...,
     "file_name": ...,
     "file_correlation_id": ...,
@@ -40,7 +55,7 @@ The information can be used in conjunction with OLA information to capture the h
     {
     "event_id": ...,
     "app_name": ...,
-    "message_timestamp': ...,
+    "message_timestamp": ...,
     "error_timestamp":...,
     "file_name": ...,
     }
@@ -49,7 +64,7 @@ The information can be used in conjunction with OLA information to capture the h
 
 4. Feed success
 ```
-{"feed_error": 
+{"feed_success": 
     {
     "event_id": ...,
     "app_name": ...,
